@@ -4,6 +4,7 @@ import { adminDb } from "@/lib/firebase/admin";
 import { MinistryYearError, resolveRecordYears } from "@/lib/firebase/ministryYears";
 import { mergeSchema, profileColumns, type SchemaField } from "@/features/evangelism/schemaChecks";
 import { importFields, normalizeWorkerName, prepareImport, resolveImportOwner, type ImportField, type ImportRow, type ImportSheet } from "@/features/evangelism/importData";
+import { classifyWorksheet, type WorkbookSheet } from "@/features/evangelism/workbookImport";
 
 const maxRows = 150;
 const maxColumns = 50;
@@ -28,10 +29,10 @@ async function readSheet(req: Request, schemaKey: string) {
     return failure("This file could not be read as an .xlsx workbook.");
   }
   const sheets = workbook.worksheets.map(sheet => sheet.name);
+  if (sheets.length > 50) return failure("Workbook exceeds 50 worksheets.");
   const requested = form.get("sheet");
   const sheet = requested ? workbook.getWorksheet(String(requested)) : workbook.worksheets[0];
   if (!sheet) return failure("No worksheet found.");
-  if (sheet.rowCount > 5000) return failure("Worksheet exceeds 5,000 rows.");
 
   function cellText(cell: import("exceljs").Cell): string {
     const value = cell.value;
@@ -45,29 +46,40 @@ async function readSheet(req: Request, schemaKey: string) {
     return cell.text.trim();
   }
 
+  function parseWorksheet(sheet: import("exceljs").Worksheet): WorkbookSheet {
+  const kind = classifyWorksheet(sheet.name);
+  const unavailable = (issue: string): WorkbookSheet => ({ sheet: sheet.name, headers: [], rows: [], kind: "unavailable", issue });
+  if (kind === "summary") return { sheet: sheet.name, headers: [], rows: [], kind };
+  if (sheet.rowCount > 5000) return unavailable("Worksheet exceeds 5,000 rows.");
   let headers: string[] | null = null;
   const rows: ImportRow[] = [];
   for (let n = 1; n <= sheet.rowCount; n++) {
     const row = sheet.getRow(n);
-    if (row.cellCount > maxColumns) return failure("Worksheet exceeds 50 columns.");
+    if (row.cellCount > maxColumns) return unavailable("Worksheet exceeds 50 columns.");
     const values = Array.from({ length: row.cellCount }, (_, i) => cellText(row.getCell(i + 1)));
     if (!values.some(Boolean)) continue;
     if (!headers) {
       headers = values.map((v, i) => v || `Column ${i + 1}`);
-      if (headers.some(h => h.length > 120)) return failure("Column headings must be at most 120 characters.");
+      if (headers.some(h => h.length > 120)) return unavailable("Column headings must be at most 120 characters.");
       continue;
     }
     if (values.length > headers.length && values.slice(headers.length).some(Boolean)) {
       while (headers.length < values.length) headers.push(`Column ${headers.length + 1}`);
     }
-    if (values.some(v => v.length > 2000)) return failure(`Row ${n} has a cell longer than 2,000 characters.`);
+    if (values.some(v => v.length > 2000)) return unavailable(`Row ${n} has a cell longer than 2,000 characters.`);
     rows.push({ row: n, values });
-    if (rows.length > maxRows) return failure("Import up to 150 data rows at a time.");
+    if (rows.length > maxRows) return unavailable("Worksheet exceeds 150 data rows.");
   }
-  if (!headers || !rows.length) return failure("The worksheet needs a header row and at least one data row.");
+  return { sheet: sheet.name, headers: headers || [], rows, kind: rows.length ? "records" : "empty" };
+  }
   const schema = await adminDb.collection("evangelismImportSchemas").doc(schemaKey).get();
   const schemaHistory = (schema.data()?.fields || []) as SchemaField[];
-  const result: ImportSheet = { sheets, sheet: sheet.name, headers, rows, schemaHistory };
+  if (form.get("allSheets") === "true") {
+    return NextResponse.json({ worksheets: workbook.worksheets.map(parseWorksheet), schemaHistory }, { headers: { "Cache-Control": "private, no-store" } });
+  }
+  const parsed = parseWorksheet(sheet);
+  if (parsed.kind !== "records") return failure(parsed.issue || "The worksheet has no importable data rows.");
+  const result: ImportSheet = { sheets, sheet: sheet.name, headers: parsed.headers, rows: parsed.rows, schemaHistory };
   return NextResponse.json(result, { headers: { "Cache-Control": "private, no-store" } });
 }
 
@@ -89,7 +101,9 @@ export async function handleEvangelismImport(req: Request, actorUid: string, fix
       !Array.isArray(mapping) || mapping.length !== headers.length || mapping.some(f => !importFields.includes(f as ImportField)) ||
       !Array.isArray(rows) || !rows.length || rows.length > maxRows ||
       rows.some(r => !r || !Number.isInteger(r.row) || r.row < 1 || !Array.isArray(r.values) ||
-        r.values.length > headers.length || r.values.some((v: unknown) => typeof v !== "string" || v.length > 2000)) ||
+        r.values.length > headers.length || r.values.some((v: unknown) => typeof v !== "string" || v.length > 2000) ||
+        (r.sourceSheet !== undefined && (typeof r.sourceSheet !== "string" || !r.sourceSheet || r.sourceSheet.length > 31)) ||
+        (r.sourceRow !== undefined && (!Number.isInteger(r.sourceRow) || r.sourceRow < 1 || r.sourceRow > 5000))) ||
       new Set(rows.map(r => r.row)).size !== rows.length ||
       typeof defaultDate !== "string" || (contributorId !== null && (typeof contributorId !== "string" || contributorId.includes("/"))) ||
       typeof importId !== "string" || !/^[a-f0-9-]{36}$/i.test(importId) ||
@@ -130,6 +144,7 @@ export async function handleEvangelismImport(req: Request, actorUid: string, fix
       if (members.some(member => !member.exists)) return { missingMember: true as const };
 
       const now = new Date();
+      const sources = new Map<number, ImportRow>(rows.map(r => [r.row, r]));
       const groups = new Map<string, typeof attributed>();
       for (const record of attributed) {
         const key = JSON.stringify([record.date, record.owner, record.workerName]);
@@ -154,7 +169,8 @@ export async function handleEvangelismImport(req: Request, actorUid: string, fix
           tx.set(sessionRef.collection("souls").doc(soulId), soul);
           tx.set(adminDb.collection("souls").doc(soulId), {
             ...soul, userId: owner, evangelismId: sessionId, evangelismDate, monthKey,
-            importId: importKey, importedBy: actorUid, sourceRow: record.row,
+            importId: importKey, importedBy: actorUid, sourceRow: sources.get(record.row)?.sourceRow ?? record.row,
+            sourceSheet: sources.get(record.row)?.sourceSheet ?? null,
           });
         }
       }

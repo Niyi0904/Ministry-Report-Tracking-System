@@ -2,7 +2,7 @@ import type { SchemaField } from "./schemaChecks";
 
 export const importFields = ["name", "date", "phone", "address", "gender", "status", "notes", "worker", "extra", "ignore"] as const;
 export type ImportField = typeof importFields[number];
-export interface ImportRow { row: number; values: string[] }
+export interface ImportRow { row: number; values: string[]; sourceSheet?: string; sourceRow?: number }
 export interface ImportSheet { sheets: string[]; sheet: string; headers: string[]; rows: ImportRow[]; schemaHistory?: SchemaField[] }
 export interface ExtraField { label: string; value: string }
 export interface ImportedSoul {
@@ -19,9 +19,10 @@ export interface ImportedSoul {
 }
 
 const aliases: Record<string, ImportField> = {
-  name: "name", fullname: "name", soulname: "name", nameofperson: "name",
+  name: "name", names: "name", fullname: "name", soulname: "name", nameofperson: "name",
   date: "date", evangelismdate: "date", datereached: "date", reachedon: "date",
-  phone: "phone", phonenumber: "phone", telephone: "phone", contact: "phone",
+  phone: "phone", phonenumber: "phone", telephone: "phone", telephonenumber: "phone", contact: "phone",
+  sn: "ignore", serialnumber: "ignore",
   address: "address", gender: "gender", sex: "gender", status: "status",
   notes: "notes", note: "notes", comments: "notes",
   nameofworkerintraining: "worker", workerintraining: "worker", reachedby: "worker",
