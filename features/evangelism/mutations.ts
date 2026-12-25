@@ -14,15 +14,15 @@ export function useAddEvangelism(userId: string) {
   });
 }
 
-export function useUpdateSoul(userId: string) {
+export function useUpdateSoul() {
   const client = useQueryClient()
   return useMutation({
     mutationFn: updateSoul,
     onSuccess: () => {
-      client.invalidateQueries({ 
-        queryKey: ["evangelism", userId], 
-        exact: false
-      });
+      return Promise.all([
+        client.invalidateQueries({ queryKey: ["evangelism"] }),
+        client.invalidateQueries({ queryKey: ["admin-evangelism"] }),
+      ]);
     },
   });
 }

@@ -11,6 +11,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ExportButton } from "@/components/ExportButton";
 import { EvangelismImport } from "@/components/evangelism/EvangelismImport";
+import { SoulEditor } from "@/components/evangelism/SoulEditor";
 import { LoadingState } from "@/components/LoadingState";
 import StatCard from "@/components/StatCard";
 import { buildEvangelismExport } from "@/features/evangelism/exportData";
@@ -49,6 +50,7 @@ export function AdminEvangelism() {
   const [status, setStatus] = useState("all");
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<AdminEvangelismRecord | null>(null);
+  const [editing, setEditing] = useState<AdminEvangelismRecord | null>(null);
   const query = useQuery({ queryKey: ["admin-evangelism", month], queryFn: () => loadRecords(month) });
   const records = useMemo(() => (query.data ?? emptyRecords).filter(r => includes(r.ministryYearId, r.date)), [query.data, includes]);
   const summary = useMemo(() => ({
@@ -182,9 +184,11 @@ export function AdminEvangelism() {
                 <div key={label}><dt className="text-stone-500">{label}</dt><dd className="break-words font-medium text-stone-900">{value}</dd></div>)}
               {selected.extraFields?.map((field, index) => <div key={index}><dt className="text-stone-500">{field.label}</dt><dd className="break-words font-medium text-stone-900">{field.value}</dd></div>)}
             </dl>
+            <Button variant="outline" onClick={() => { setEditing(selected); setSelected(null); }}>Edit details</Button>
           </div>}
         </DialogContent>
       </Dialog>
+      {editing && <SoulEditor key={editing.id} soul={editing} onClose={() => setEditing(null)} />}
     </main>
   );
 }

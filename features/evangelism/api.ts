@@ -1,4 +1,3 @@
-import { doc, updateDoc } from "firebase/firestore";
 import {
   collection,
   getDocs,
@@ -7,7 +6,8 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
-import { EvangelismFormValues, Soul, UpdateSoulPayload } from "./types";
+import { EvangelismFormValues, Soul } from "./types";
+import type { SoulEditValues } from "./editData";
 import { Evangelism } from "./types";
 
 export async function addEvangelism(data: EvangelismFormValues) {
@@ -152,13 +152,15 @@ export async function getEvangelismByMonth(
 export async function updateSoul({
   soulId,
   data
-}: {soulId:string, data:UpdateSoulPayload}) {
-  const soulRef = doc(db, "souls", soulId);
-
-  await updateDoc(soulRef, {
-    ...data,
-    updatedAt: new Date(),
+}: { soulId: string; data: SoulEditValues }) {
+  const response = await fetch("/api/evangelism/souls/" + encodeURIComponent(soulId), {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(data),
   });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || "Unable to save this record.");
+  return result;
 }
 
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Plus, Search, Users, ShieldCheck, Target, ArrowUpRight } from "lucide-react";
+import { Plus, Search, Users, ShieldCheck, Target } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
 import { useMinistryYear } from "@/features/ministryYear/context";
 import { defaultYearMonth } from "@/features/ministryYear/types";
@@ -10,6 +10,7 @@ import { EvangelismImport } from "@/components/evangelism/EvangelismImport";
 import { buildEvangelismExport } from "@/features/evangelism/exportData";
 import { deduplicateEvangelismExport } from "@/features/evangelism/exportDedup";
 import { SoulCard } from "@/components/evangelism/SoulCard";
+import { SoulEditor, type EditableSoul } from "@/components/evangelism/SoulEditor";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -31,10 +32,11 @@ export default function Evangelism() {
   const [searchTerm, setSearchTerm] = useState("");
   const user = useSelector((state: RootState) => state.auth.user);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [editing, setEditing] = useState<EditableSoul | null>(null);
   const { year, years } = useMinistryYear();
   const [selectedMonthKey, setSelectedMonthKey] = useState(() => defaultYearMonth(year));
 
-  const { data: evangelisms = [], isLoading } = useEvangelism(user?.uid!, selectedMonthKey);
+  const { data: evangelisms = [], isLoading } = useEvangelism(user?.uid || "", selectedMonthKey);
 
   // Memoized derived data
   const { allSouls, filteredSouls, stats } = useMemo(() => {
@@ -159,7 +161,7 @@ export default function Evangelism() {
              </div>
              <h3 className="text-lg font-bold text-stone-800">No records found</h3>
              <p className="text-stone-500 max-w-62.5 mx-auto">
-               You haven't logged any evangelism activity for {selectedMonthKey} yet.
+               You haven&apos;t logged any evangelism activity for {selectedMonthKey} yet.
              </p>
           </div>
         ) : (
@@ -169,13 +171,14 @@ export default function Evangelism() {
                 key={soul.id}
                 soul={soul}
                 onFollowUp={() => toast.info(`Adding follow-up for ${soul.name}`)}
-                onEdit={() => toast.info(`Editing ${soul.name}`)}
+                onEdit={setEditing}
                 onDelete={() => toast.info(`Deleting ${soul.name}`)}
               />
             ))}
           </div>
         )}
       </div>
+      {editing && <SoulEditor key={editing.id} soul={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
 import { ministryDateKey } from "@/features/ministryYear/types";
 import { MinistryYearError, resolveRecordYears } from "@/lib/firebase/ministryYears";
+import type { SoulInput } from "@/features/evangelism/types";
 
 
 export async function POST(req: Request) {
@@ -43,14 +44,12 @@ export async function POST(req: Request) {
     });
 
     // 2️⃣ Souls
-    souls.forEach((soul: any) => {
-      // Subcollection soul
-      const evangelismSoulRef =
-        evangelismRef.collection("souls").doc();
-
+    souls.forEach((soul: SoulInput) => {
       // Global soul
       const globalSoulRef =
         adminDb.collection("souls").doc();
+      // Use the same ID in both collections so edits can update both copies.
+      const evangelismSoulRef = evangelismRef.collection("souls").doc(globalSoulRef.id);
 
       const soulData = {
         userId,
