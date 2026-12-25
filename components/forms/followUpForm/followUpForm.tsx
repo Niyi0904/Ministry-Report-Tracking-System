@@ -1,4 +1,6 @@
 import { useForm } from "@tanstack/react-form";
+import { useMinistryYear } from "@/features/ministryYear/context";
+import { defaultYearDate } from "@/features/ministryYear/types";
 import { Button } from "@/components/ui/button";
 import { DiscipleFormFields } from "./discipleForm";
 import { Plus, Trash } from "lucide-react";
@@ -13,13 +15,14 @@ import { useAddFollowUp } from "@/features/followUp/mutations";
 
 export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
     const user = useSelector((state: RootState) => state.auth.user);
+    const { year } = useMinistryYear();
     const addFollowUpMutation = useAddFollowUp(user?.uid as string);
 
     const {mutate: addFollowUp, isPending: addingFollowUp, } = addFollowUpMutation
 
   const form = useForm({
     defaultValues: {
-      followUpDate: new Date(),
+      followUpDate: defaultYearDate(year),
       disciples: [
         {
           discipleName: "",
@@ -63,7 +66,7 @@ export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
           <div className="space-y-2">
             <Label>Follow-up Date</Label>
             <Input
-              type="date"
+              type="date" min={year?.startDate} max={year?.endDate}
               value={field.state.value.toISOString().split("T")[0]}
               onChange={(e) =>
                 field.handleChange(new Date(e.target.value))
@@ -132,6 +135,7 @@ export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
 
 
 // import { useForm } from "@tanstack/react-form";
+
 // import { Button } from "@/components/ui/button";
 // import { DiscipleFormFields } from "./discipleForm";
 // import { Plus, Trash } from "lucide-react";
@@ -146,13 +150,14 @@ export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
 
 // export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
 //     const user = useSelector((state: RootState) => state.auth.user);
+    const { year } = useMinistryYear();
 //     const addFollowUpMutation = useAddFollowUp(user?.uid as string);
 
 //     const {mutate: addFollowUp, isPending: addingFollowUp, } = addFollowUpMutation
 
 //   const form = useForm({
 //     defaultValues: {
-//       followUpDate: new Date(),
+//       followUpDate: defaultYearDate(year),
 //       disciples: [
 //         {
 //           discipleName: "",
@@ -196,7 +201,7 @@ export function FollowUpForm({ onSuccess }: { onSuccess: () => void }) {
 //           <div className="space-y-2">
 //             <Label>Follow-up Date</Label>
 //             <Input
-//               type="date"
+//               type="date" min={year?.startDate} max={year?.endDate}
 //               value={field.state.value.toISOString().split("T")[0]}
 //               onChange={(e) =>
 //                 field.handleChange(new Date(e.target.value))

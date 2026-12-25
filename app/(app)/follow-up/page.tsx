@@ -3,7 +3,8 @@
 import { useMemo, useState } from 'react';
 import { Plus, Filter, CheckCircle, AlertCircle, Search, ListChecks, FileSpreadsheet, SlidersHorizontal } from 'lucide-react';
 import { PageHeader } from '@/components/PageHeader';
-import { DateFilter } from '@/components/DateFilter';
+import { useMinistryYear } from "@/features/ministryYear/context";
+import { defaultYearMonth } from "@/features/ministryYear/types";
 import { ExportButton } from '@/components/ExportButton';
 import { FollowUpCard } from '@/components/followUp/FollowUpCard';
 import { Button } from '@/components/ui/button';
@@ -25,9 +26,8 @@ export default function FollowUps() {
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [filterOutcome, setFilterOutcome] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState("");
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
-    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
-  );
+  const { year, years } = useMinistryYear();
+  const [selectedMonthKey, setSelectedMonthKey] = useState(() => defaultYearMonth(year));
   
   const client = useQueryClient();
   const user = useSelector((state: RootState) => state.auth.user);
@@ -98,7 +98,7 @@ export default function FollowUps() {
           />
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-secondary-bg hover:bg-secondary-bg-hover text-white shadow-md transition-all active:scale-95">
+              <Button disabled={!!years.length && !year} className="bg-secondary-bg hover:bg-secondary-bg-hover text-white shadow-md transition-all active:scale-95">
                 <Plus size={18} className="mr-2" /> New Entry
               </Button>
             </DialogTrigger>
@@ -133,10 +133,8 @@ export default function FollowUps() {
 
         <div className="flex items-center gap-3 w-full lg:w-auto">
           <div className="h-11 px-1 bg-muted/20 rounded-lg flex items-center border border-transparent focus-within:border-border transition-all">
-            <DateFilter 
-              showMonthFilter={true}
-              onMonthChange={(newMonth) => setSelectedMonthKey(newMonth)}
-            />
+            <Input aria-label="Reporting month" type="month" value={selectedMonthKey}
+              onChange={e => { if (e.target.value) setSelectedMonthKey(e.target.value); }} />
           </div>
 
           <Select value={filterOutcome} onValueChange={setFilterOutcome}>

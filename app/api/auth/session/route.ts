@@ -15,7 +15,7 @@ export async function POST(req: Request) {
   const cookieStore = await cookies();
   cookieStore.set("session", sessionCookie, {
     httpOnly: true,
-    secure: true,
+    secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     maxAge: expiresIn / 1000,
     path: "/",

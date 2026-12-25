@@ -2,7 +2,9 @@
 
 import { useMemo, useState } from "react";
 import { useSelector } from "react-redux";
-import { format, isAfter, isSameDay, startOfYear, eachDayOfInterval } from "date-fns";
+import { format, isAfter, isSameDay, eachDayOfInterval, differenceInCalendarDays, parseISO, addMonths, startOfMonth } from "date-fns";
+import { useMinistryYear } from "@/features/ministryYear/context";
+import { dateInYear, defaultYearMonth, ministryDateKey } from "@/features/ministryYear/types";
 import { Calendar as CalendarIcon, Clock, CheckCircle2, XCircle, Plus, Zap } from "lucide-react";
 
 import { RootState } from "@/app/redux/store";
@@ -21,7 +23,8 @@ import { useGetPrayerChainByMonth, useGetMyParticipation } from "@/features/pray
 
 export default function PrayerGroupsPage() {
   const user = useSelector((state: RootState) => state.auth.user);
-  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const { year, years } = useMinistryYear();
+  const [currentMonth, setCurrentMonth] = useState(() => parseISO(defaultYearMonth(year) + "-01"));
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date | null>(null);
 
@@ -32,16 +35,15 @@ export default function PrayerGroupsPage() {
   // 2. Logic: Merge Calendar Days with Participation
   const prayerCalendar = useMemo(() => {
     const today = new Date();
-    const start = startOfYear(new Date()); // Or start of ministry
     const days = eachDayOfInterval({ 
         start: new Date(currentMonth.getFullYear(), currentMonth.getMonth(), 1), 
         end: new Date(currentMonth.getFullYear(), currentMonth.getMonth() + 1, 0) 
     });
 
-    return days.map(day => {
+    return days.filter(day => !year || dateInYear(format(day, "yyyy-MM-dd"), year)).map(day => {
       const isFuture = isAfter(day, today) && !isSameDay(day, today);
       const participation = myParticipations.find(p => {
-        const pDate = p.date?.toDate ? p.date.toDate() : new Date(p.date);
+        const pDate = p.dateKey ? parseISO(p.dateKey) : p.date?.toDate ? p.date.toDate() : new Date(p.date);
         return isSameDay(pDate, day);
       });
       
@@ -53,36 +55,20 @@ export default function PrayerGroupsPage() {
         record: participation
       };
     });
-  }, [currentMonth, myParticipations]);
+  }, [currentMonth, myParticipations, year]);
 
   // 3. Stats calculation (Total year-to-date)
   const stats = useMemo(() => {
-    const today = new Date();
-    const yearStart = startOfYear(today);
-    
-    // 1. Calculate total days from Jan 1st until Today
-    const totalDaysInYearToDate = eachDayOfInterval({ 
-      start: yearStart, 
-      end: today 
-    }).length;
-
-    // 2. Filter participation records to only count those within this year
-    const prayedDaysThisYear = myParticipations.filter(p => {
-      const pDate = p.date?.toDate ? p.date.toDate() : new Date(p.date);
-      return pDate >= yearStart && pDate <= today;
-    }).length;
-
-    // 3. Calculate the annual rate
-    const rate = totalDaysInYearToDate > 0 
-      ? Math.round((prayedDaysThisYear / totalDaysInYearToDate) * 100) 
-      : 0;
-
-    return { 
-      prayedDays: prayedDaysThisYear, 
-      missedDays: Math.max(0, totalDaysInYearToDate - prayedDaysThisYear), 
-      rate 
-    };
-  }, [myParticipations]);
+    const todayKey = format(new Date(), "yyyy-MM-dd");
+    const endKey = year && year.endDate < todayKey ? year.endDate : todayKey;
+    const elapsedDays = year && endKey >= year.startDate
+      ? differenceInCalendarDays(parseISO(endKey), parseISO(year.startDate)) + 1 : 0;
+    const days = new Set(myParticipations.map(p => p.dateKey || ministryDateKey(p.date)).filter(d => d && d <= endKey));
+    const prayedDays = days.size;
+    const totalDays = prayedDays ? elapsedDays : 0;
+    const rate = totalDays > 0 ? Math.min(100, Math.round(prayedDays / totalDays * 100)) : 0;
+    return { prayedDays, missedDays: Math.max(0, totalDays - prayedDays), rate };
+  }, [myParticipations, year]);
 
   if (loadingChain || loadingUser) return <LoadingState />;
 
@@ -95,15 +81,21 @@ export default function PrayerGroupsPage() {
         />
         <MonthNavigator
           currentMonth={currentMonth}
-          onPrev={() => setCurrentMonth(prev => new Date(prev.setMonth(prev.getMonth() - 1)))}
-          onNext={() => setCurrentMonth(prev => new Date(prev.setMonth(prev.getMonth() + 1)))}
+          onPrev={() => setCurrentMonth(prev => {
+            const next = addMonths(startOfMonth(prev), -1);
+            return year && format(next, "yyyy-MM") < year.startDate.slice(0, 7) ? prev : next;
+          })}
+          onNext={() => setCurrentMonth(prev => {
+            const next = addMonths(startOfMonth(prev), 1);
+            return year && format(next, "yyyy-MM") > year.endDate.slice(0, 7) ? prev : next;
+          })}
         />
       </div>
 
       {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
         <StatCard
-          title="Annual Prayer Percentage"
+          title="Ministry Year Prayer Percentage"
           value={`${stats.rate}%`}
           icon={<Zap size={20} />}
           color="brown"
@@ -193,7 +185,7 @@ export default function PrayerGroupsPage() {
                   )}
 
                   <div className="flex items-center gap-3">
-                    {!item.isFuture && item.status !== 'present' && (
+                    {!item.isFuture && item.status !== 'present' && (!years.length || !!year) && (
                       <Button 
                         size="sm" 
                         onClick={() => setSelectedDate(item.date)} // Just set the date

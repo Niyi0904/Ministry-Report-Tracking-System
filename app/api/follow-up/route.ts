@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { ministryDateKey } from "@/features/ministryYear/types";
+import { MinistryYearError, resolveRecordYears } from "@/lib/firebase/ministryYears";
 import { DiscipleInput } from "@/features/followUp/types";
 
 
@@ -24,9 +26,8 @@ export async function POST(req: Request) {
     }
 
     const date = new Date(followUpDate);
-    const monthKey = `${date.getFullYear()}-${String(
-      date.getMonth() + 1
-    ).padStart(2, "0")}`;
+    const [ministryYearId] = await resolveRecordYears([followUpDate]);
+    const monthKey = ministryDateKey(date).slice(0, 7);
 
     const batch = adminDb.batch();
 
@@ -37,6 +38,7 @@ export async function POST(req: Request) {
 
       const followUpData = {
         userId,
+        ministryYearId,
         followUpDate: date,
         monthKey,
         discipleName: disciple.discipleName,
@@ -58,6 +60,7 @@ export async function POST(req: Request) {
     });
 
   } catch (err) {
+    if (err instanceof MinistryYearError) return NextResponse.json({ message: err.message }, { status: 400 });
     console.error(err);
     return new Response("Server error", { status: 500 });
   }
@@ -98,6 +101,7 @@ export async function DELETE(req: Request) {
 
     return Response.json({ success: true });
   } catch (err) {
+    if (err instanceof MinistryYearError) return NextResponse.json({ message: err.message }, { status: 400 });
     console.error(err);
     return new Response("Server error", { status: 500 });
   }

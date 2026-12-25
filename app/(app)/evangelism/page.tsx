@@ -3,8 +3,12 @@
 import { useMemo, useState } from "react";
 import { Plus, Search, Users, ShieldCheck, Target, ArrowUpRight } from "lucide-react";
 import { PageHeader } from "@/components/PageHeader";
-import { DateFilter } from "@/components/DateFilter";
+import { useMinistryYear } from "@/features/ministryYear/context";
+import { defaultYearMonth } from "@/features/ministryYear/types";
 import { ExportButton } from "@/components/ExportButton";
+import { EvangelismImport } from "@/components/evangelism/EvangelismImport";
+import { buildEvangelismExport } from "@/features/evangelism/exportData";
+import { deduplicateEvangelismExport } from "@/features/evangelism/exportDedup";
 import { SoulCard } from "@/components/evangelism/SoulCard";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,9 +31,8 @@ export default function Evangelism() {
   const [searchTerm, setSearchTerm] = useState("");
   const user = useSelector((state: RootState) => state.auth.user);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
-  const [selectedMonthKey, setSelectedMonthKey] = useState<string>(
-    `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, "0")}`
-  );
+  const { year, years } = useMinistryYear();
+  const [selectedMonthKey, setSelectedMonthKey] = useState(() => defaultYearMonth(year));
 
   const { data: evangelisms = [], isLoading } = useEvangelism(user?.uid!, selectedMonthKey);
 
@@ -54,14 +57,10 @@ export default function Evangelism() {
     return { allSouls: souls, filteredSouls: filtered, stats: { total, converted, rate } };
   }, [evangelisms, searchTerm]);
 
-  const exportData = allSouls.map((s) => ({
-    name: s.name,
-    phone: s.phone || "",
-    address: s.address || "",
-    status: s.status,
-    notes: s.notes || "",
-    date: new Date(s.evangelizedAt).toISOString().split("T")[0],
+  const exportSelection = deduplicateEvangelismExport(allSouls, s => ({
+    id: s.id, name: s.name, date: s.evangelizedAt, imported: s.imported,
   }));
+  const exportData = buildEvangelismExport(exportSelection.rows.map(s => ({ ...s, date: s.evangelizedAt })));
 
   return (
     <div className="min-h-screen bg-[#FDFCFB] rounded-3xl p-4 md:p-8 space-y-8">
@@ -72,17 +71,22 @@ export default function Evangelism() {
           description="Track souls reached and manage their spiritual journey."
         />
         
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-col items-end gap-1">
           <ExportButton
-            data={exportData}
+            data={exportData.rows}
             filename="evangelism_report"
-            headers={["Name", "Phone", "Address", "Status", "Notes", "Date"]}
+            headers={exportData.headers}
+            columns={exportData.columns}
             className="shadow-sm bg-white"
           />
+          {exportSelection.removed > 0 && <p className="text-xs text-stone-500">{exportSelection.removed} repeated name(s) excluded from export</p>}
+          </div>
 
+          {(!years.length || year) && <EvangelismImport mode="member" />}
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="bg-[#634832] hover:bg-[#4d3827] text-white shadow-md transition-all active:scale-95">
+              <Button disabled={!!years.length && !year} className="bg-[#634832] hover:bg-[#4d3827] text-white shadow-md transition-all active:scale-95">
                 <Plus size={18} className="mr-2" /> Add Soul
               </Button>
             </DialogTrigger>
@@ -139,10 +143,8 @@ export default function Evangelism() {
         </div>
 
         <div className="w-full lg:w-auto  bg-stone-50 rounded-xl border-2">
-          <DateFilter
-            showMonthFilter={true}
-            onMonthChange={(newMonth) => setSelectedMonthKey(newMonth)}
-          />
+          <Input aria-label="Reporting month" type="month" value={selectedMonthKey}
+            onChange={e => { if (e.target.value) setSelectedMonthKey(e.target.value); }} />
         </div>
       </div>
 

@@ -1,5 +1,7 @@
 export interface PrayerParticipation {
   id: string;
+  ministryYearId?: string | null;
+  dateKey?: string;
   uid: string;
   firstName: string;
   lastName: string;

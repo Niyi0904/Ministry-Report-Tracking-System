@@ -52,6 +52,7 @@ export async function getAllFollowUpsByUser(
 
       followUpArray.push({
         id: doc.id,
+        ministryYearId: data.ministryYearId || null,
         monthKey: data.monthKey,
         userId: data.userId,
         followUpDate: data.followUpDate,
@@ -97,6 +98,7 @@ export async function getFollowUpByMonth(
 
       followUpArray.push({
         id: doc.id,
+        ministryYearId: data.ministryYearId || null,
         monthKey: data.monthKey,
         userId: data.userId,
         followUpDate: data.followUpDate?.toDate(),

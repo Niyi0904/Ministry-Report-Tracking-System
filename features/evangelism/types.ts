@@ -18,17 +18,21 @@ export interface Soul {
   phone?: string;
   address?: string;
   evangelizedAt?: Date;
-  gender: "male" | "female";
-  status: "saved" | "saved and filled" | "filled";
+  gender: "male" | "female" | null;
+  status: "saved" | "saved and filled" | "filled" | null;
   notes?: string;
-  createdAt: Date
+  createdAt: Date;
+  imported?: boolean;
+  workerName?: string | null;
+  extraFields?: { label: string; value: string }[];
 }
 
 export interface Evangelism {
   id: string;
+  ministryYearId?: string | null;
   evangelismDate: Date;
   monthKey: string;
   souls: Soul[];
 }
 
-export type UpdateSoulPayload = Partial<Omit<Soul, "id" | "createdAt">>;
+export type UpdateSoulPayload = Partial<Omit<Soul, "id" | "createdAt" | "imported">>;

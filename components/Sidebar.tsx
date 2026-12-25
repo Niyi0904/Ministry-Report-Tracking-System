@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronDown, Shield, Sparkles, UserPlus } from "lucide-react"
+import { CalendarRange, ChevronDown, Shield, Sparkles, UserPlus } from "lucide-react"
 import { DashboardIcon } from "@/public/icons/icons"
 import { FaPersonPraying, FaChurch } from "react-icons/fa6";
 import { RiChatFollowUpFill } from "react-icons/ri";
@@ -17,8 +17,7 @@ import {
   SidebarMenuItem,
   SidebarHeader,
 } from "@/components/ui/sidebar"
-import Image from "next/image"
-import { usePathname, useParams } from "next/navigation"
+import { usePathname } from "next/navigation"
 import { useSelector } from "react-redux";
 import { RootState } from "@/app/redux/store";
 import { useState } from "react";
@@ -26,10 +25,8 @@ import Link from "next/link";
 
 
 export function AppSidebar() {
-  const [adminOpen, setAdminOpen] = useState(false);
   const pathname = usePathname();
-  const params = useParams();
-  const slug = params?.slug as string
+  const [adminOpen, setAdminOpen] = useState(() => pathname.startsWith("/admin/"));
 
   const user = useSelector((state: RootState) => state.auth.user);
 
@@ -39,6 +36,16 @@ export function AppSidebar() {
       title: "Onboarding",
       url: "/onboarding",
       icon: UserPlus,
+    },
+    {
+      title: "Evangelism",
+      url: "/admin/evangelism",
+      icon: FaChurch,
+    },
+    {
+      title: "Ministry years",
+      url: "/admin/ministry-years",
+      icon: CalendarRange,
     },
     {
       title: "Members",

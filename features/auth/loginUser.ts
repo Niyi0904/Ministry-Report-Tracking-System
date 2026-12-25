@@ -9,8 +9,6 @@ import {
 import { getDoc, doc } from "firebase/firestore";
 import { db } from "@/lib/firebase/firestore";
 import createSession from "@/lib/apis/api-session";
-import { AppRouterInstance } from "next/dist/shared/lib/app-router-context.shared-runtime";
-import { toast } from "sonner";
 
 interface LoginPayload {
   email: string;
@@ -19,13 +17,11 @@ interface LoginPayload {
 
 export const loginUser = async (
   payload: LoginPayload,
-  dispatch: AppDispatch,
-  router: AppRouterInstance
+  dispatch: AppDispatch
 ) => {
   try {
     dispatch(loginStart());
 
-    // 1️⃣ Sign in first
     const userCredential = await signInWithEmailAndPassword(
       auth,
       payload.email,
@@ -34,17 +30,14 @@ export const loginUser = async (
 
     const user = userCredential.user;
 
-    // 2️⃣ Fetch extra user data
-    const docRef = doc(db, "users", user.uid);
-    const docSnap = await getDoc(docRef);
-    const status = docSnap.exists() ? docSnap.data().status : "member";
-    const data = docSnap.exists() ? docSnap.data() : {};
+    const [docSnap] = await Promise.all([
+      getDoc(doc(db, "users", user.uid)).catch(() => null),
+      createSession(),
+    ]);
 
-    // 4️⃣ Create session (now auth.currentUser exists)
-    await createSession().catch(console.error);
+    const data = docSnap?.exists() ? docSnap.data() : {};
+    const status = data.status || "member";
 
-    toast.success("Login succssful🎉. Redirecting to dashboard");
-    // 3️⃣ Update Redux
     dispatch(
       loginSuccess({
         uid: user.uid,
@@ -55,10 +48,8 @@ export const loginUser = async (
       })
     );
 
-    // 5️⃣ Redirect immediately
-    router.replace("/dashboard");
-
+    window.location.replace("/dashboard");
   } catch (error: any) {
-    dispatch(loginFailure(error.message));
+    dispatch(loginFailure(error?.message || "Login failed"));
   }
 };

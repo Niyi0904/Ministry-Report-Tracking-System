@@ -12,20 +12,18 @@ export async function GET(req: Request) {
       return NextResponse.json({ user: null });
     }
 
-    const decodedClaims = await adminAuth.verifySessionCookie(sessionCookie, true);
-    const authUser = await adminAuth.getUser(decodedClaims.uid);
+    const decodedClaims = await adminAuth.verifySessionCookie(sessionCookie, false);
 
     // Fetch profile from Firestore
     const profileDoc = await adminDb.collection("users").doc(decodedClaims.uid).get();
     const profile = profileDoc.data();
 
-
     return NextResponse.json({
       user: {
-        uid: authUser.uid,
-        email: authUser.email || "",
-        displayName: profile?.displayName || authUser.displayName || "",
-        photoURL: profile?.photoUrl || authUser.photoURL || "",
+        uid: decodedClaims.uid,
+        email: decodedClaims.email || "",
+        displayName: profile?.displayName || decodedClaims.name || "",
+        photoURL: profile?.photoUrl || decodedClaims.picture || "",
         status: profile?.status || "member"
       },
     });

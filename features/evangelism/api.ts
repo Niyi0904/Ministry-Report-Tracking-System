@@ -62,11 +62,15 @@ export async function getAllEvangelismsByUser(
         status: data.status,
         notes: data.notes ?? null,
         createdAt: data.createdAt.toDate(),
+        imported: Boolean(data.importId),
+        workerName: typeof data.workerName === "string" ? data.workerName : null,
+        extraFields: Array.isArray(data.extraFields) ? data.extraFields.filter((f: { label?: unknown; value?: unknown }) => f && typeof f.label === "string" && typeof f.value === "string") : [],
       };
 
       if (!evangelismMap.has(evangelismId)) {
         evangelismMap.set(evangelismId, {
           id: evangelismId,
+          ministryYearId: data.ministryYearId || null,
           evangelismDate,
           monthKey: data.monthKey,
           souls: [soul],
@@ -118,11 +122,15 @@ export async function getEvangelismByMonth(
         status: data.status,
         notes: data.notes ?? null,
         createdAt: data.createdAt.toDate(),
+        imported: Boolean(data.importId),
+        workerName: typeof data.workerName === "string" ? data.workerName : null,
+        extraFields: Array.isArray(data.extraFields) ? data.extraFields.filter((f: { label?: unknown; value?: unknown }) => f && typeof f.label === "string" && typeof f.value === "string") : [],
       };
 
       if (!evangelismMap.has(evangelismId)) {
         evangelismMap.set(evangelismId, {
           id: evangelismId,
+          ministryYearId: data.ministryYearId || null,
           evangelismDate,
           monthKey: data.monthKey,
           souls: [soul],

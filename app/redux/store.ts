@@ -18,6 +18,7 @@ import uiReducer from "./features/ui/uiSlice"
 const authPersistConfig = {
   key: "auth",
   storage,
+  whitelist: ["user"],
 };
 
 const persistedAuthReducer = persistReducer(

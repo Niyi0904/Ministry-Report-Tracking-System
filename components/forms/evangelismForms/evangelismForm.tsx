@@ -1,4 +1,6 @@
 import { useForm } from "@tanstack/react-form";
+import { useMinistryYear } from "@/features/ministryYear/context";
+import { defaultYearDate } from "@/features/ministryYear/types";
 import { Button } from "@/components/ui/button";
 import { SoulFormFields } from "./soulsForm";
 import { Plus, Trash } from "lucide-react";
@@ -12,13 +14,14 @@ import { RootState } from "@/app/redux/store";
 
 export function EvangelismForm({ onSuccess }: { onSuccess: () => void }) {
     const user = useSelector((state: RootState) => state.auth.user);
+    const { year } = useMinistryYear();
     const addEvangelismMutation = useAddEvangelism(user?.uid as string);
 
     const {mutate: addEvangelism, isPending: addingEvangelism, } = addEvangelismMutation
 
   const form = useForm({
     defaultValues: {
-      evangelismDate: new Date(),
+      evangelismDate: defaultYearDate(year),
       souls: [
         {
           name: "",
@@ -62,7 +65,7 @@ export function EvangelismForm({ onSuccess }: { onSuccess: () => void }) {
           <div className="space-y-2">
             <Label>Evangelism Date</Label>
             <Input
-              type="date"
+              type="date" min={year?.startDate} max={year?.endDate}
               value={field.state.value.toISOString().split("T")[0]}
               onChange={(e) =>
                 field.handleChange(new Date(e.target.value))

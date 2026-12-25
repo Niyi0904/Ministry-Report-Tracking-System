@@ -2,10 +2,12 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { AppSidebar } from "@/components/Sidebar"
 import { Header } from "@/components/Header"
 import SessionRestorer from "@/components/sessionRestorer"
+import { MinistryYearContent, MinistryYearProvider, MinistryYearSelector } from "@/features/ministryYear/context"
 
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <div className="px-3">
+        <MinistryYearProvider>
         <SidebarProvider>
                     <SessionRestorer/>
 
@@ -16,11 +18,13 @@ export default function Layout({ children }: { children: React.ReactNode }) {
                         {/* <div className="w-px h-4 bg-gray-200" /> */}
                         <Header />
                     </div>
+                    <div className="px-2 pt-2"><MinistryYearSelector /></div>
                     <div className="pt-2">
-                        {children}
+                        <MinistryYearContent>{children}</MinistryYearContent>
                     </div>
                 </SidebarInset>
         </SidebarProvider>
+        </MinistryYearProvider>
     </div>
   )
 }

@@ -7,15 +7,10 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { useRouter } from 'next/navigation';
 
 import { useDispatch, useSelector } from "react-redux";
 import { RootState } from "@/app/redux/store";
 import { loginUser } from "@/features/auth/loginUser";
-import { onAuthStateChanged } from "firebase/auth";
-import { auth } from "@/lib/firebase/auth";
-
-import { loginSuccess } from "@/app/redux/features/auth/authSlice";
 
 
 
@@ -33,9 +28,8 @@ const formOpt = formOptions({
 
 export default function Login () {
   const [showPassword, setShowPassword] = useState(false);
-  const router = useRouter()
   const dispatch = useDispatch();
-  const { isLoading, error, user } = useSelector((state: RootState) => state.auth);
+  const { isLoading, error } = useSelector((state: RootState) => state.auth);
 
   useEffect(() => {
     if (error) {
@@ -45,10 +39,11 @@ export default function Login () {
 
   const form = useForm({
     ...formOpt,
-    onSubmit: (values) => {
+    onSubmit: async (values) => {
+        if (isLoading) return;
         const email = values.value.email
         const password = values.value.password
-        loginUser({ email, password }, dispatch, router);
+        await loginUser({ email, password }, dispatch);
       },
   });
 

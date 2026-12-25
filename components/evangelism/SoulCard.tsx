@@ -14,7 +14,7 @@ interface SoulCardProps {
 }
 
 
-type Status = "saved" | "saved and filled" | "filled";
+type Status = Soul["status"];
 
 export const SoulCard = ({ soul, onEdit, onDelete, onFollowUp }: SoulCardProps) => {
   return (
@@ -22,14 +22,14 @@ export const SoulCard = ({ soul, onEdit, onDelete, onFollowUp }: SoulCardProps) 
       {/* Top Decorator */}
       <div className={cn(
         "absolute top-0 left-0 w-full h-1",
-        soul.gender === "male" ? "bg-blue-400" : "bg-pink-400"
+        soul.gender === "male" ? "bg-blue-400" : soul.gender === "female" ? "bg-pink-400" : "bg-stone-300"
       )} />
 
       <div className="flex justify-between items-start mb-6">
         <div className="flex gap-4">
           <div className={cn(
             "w-14 h-14 rounded-2xl flex items-center justify-center text-xl font-bold shadow-sm transition-transform group-hover:scale-105",
-            soul.gender === "male" ? "bg-blue-50 text-blue-600" : "bg-pink-50 text-pink-600"
+            soul.gender === "male" ? "bg-blue-50 text-blue-600" : soul.gender === "female" ? "bg-pink-50 text-pink-600" : "bg-stone-100 text-stone-600"
           )}>
             {soul.name.charAt(0)}
           </div>
@@ -37,7 +37,7 @@ export const SoulCard = ({ soul, onEdit, onDelete, onFollowUp }: SoulCardProps) 
           <div className="space-y-1">
             <h3 className="font-bold text-stone-800 text-lg leading-tight">{soul.name}</h3>
             <div className="flex flex-wrap gap-2">
-              <StatusBadge status={soul.status as Status} />
+              <StatusBadge status={soul.status} />
             </div>
           </div>
         </div>
@@ -81,7 +81,7 @@ export const SoulCard = ({ soul, onEdit, onDelete, onFollowUp }: SoulCardProps) 
           <div className="p-1.5 bg-stone-50 rounded-md"><Calendar size={14} /></div>
           <span className="text-[12px] font-bold uppercase tracking-wider">
             Reached on {(() => {
-              const dateValue = (soul as any).evangelizedAt;              
+              const dateValue = soul.evangelizedAt;
               const date = dateValue ? new Date(dateValue) : null;
               return date && !isNaN(date.getTime()) 
                 ? format(date, "PPPP") 
@@ -94,7 +94,7 @@ export const SoulCard = ({ soul, onEdit, onDelete, onFollowUp }: SoulCardProps) 
       {soul.notes && (
         <div className="mt-5 p-4 bg-stone-50/80 rounded-2xl border border-stone-100 group-hover:bg-stone-50 transition-colors">
           <p className="text-sm text-stone-600 italic leading-relaxed">
-            "{soul.notes}"
+            &quot;{soul.notes}&quot;
           </p>
         </div>
       )}
@@ -112,8 +112,8 @@ function StatusBadge({ status }: { status: Status; }) {
   };
 
   return (
-    <Badge variant="outline" className={cn("px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wider", styles[status] || styles.unknown)}>
-      {status}
+    <Badge variant="outline" className={cn("px-2.5 py-0.5 rounded-full font-bold text-[10px] uppercase tracking-wider", (status && styles[status]) || styles.unknown)}>
+      {status || "Unspecified"}
     </Badge>
   );
 }

@@ -15,7 +15,7 @@ async function getAuthUid(): Promise<string> {
   return decodedClaims.uid;
 }
 
-export async function GET(req: Request) {
+export async function GET() {
   try {
     const uid = await getAuthUid();
 
@@ -42,6 +42,10 @@ export async function PATCH(req: Request) {
   try {
     const { field, value } = await req.json();
     const uid = await getAuthUid();
+    const editableFields = ["firstName", "lastName", "phone", "address", "maritalStatus", "employmentStatus"];
+    if (!editableFields.includes(field) || typeof value !== "string") {
+      return NextResponse.json({ error: "Field is not editable" }, { status: 400 });
+    }
 
     await adminDb.collection("users").doc(uid).update({
       [`${field}`]: value,

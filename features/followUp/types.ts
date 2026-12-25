@@ -14,6 +14,7 @@ export interface FollowUpFormValues {
 
 export interface FollowUp {
   id: string;
+  ministryYearId?: string | null;
   monthKey: string;
   userId: string
   followUpDate: Date,

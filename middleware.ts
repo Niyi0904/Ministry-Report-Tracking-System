@@ -24,7 +24,7 @@ export default async function middleware(req: NextRequest) {
   }
 
   try {
-    await adminAuth.verifySessionCookie(session, true);
+    await adminAuth.verifySessionCookie(session, false);
     return NextResponse.next();
   } catch {
     return redirectToLogin(req);

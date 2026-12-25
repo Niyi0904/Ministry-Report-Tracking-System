@@ -7,10 +7,11 @@ interface ExportButtonProps {
   data: any[];
   filename: string;
   headers: string[];
+  columns?: { key: string; header: string }[];
   className?: string; // Added for flexible positioning
 }
 
-export const ExportButton = ({ data, filename, headers, className }: ExportButtonProps) => {
+export const ExportButton = ({ data, filename, headers, columns, className }: ExportButtonProps) => {
   const exportToCSV = () => {
     if (data.length === 0) {
       toast.error('No data found to export');
@@ -18,16 +19,16 @@ export const ExportButton = ({ data, filename, headers, className }: ExportButto
     }
 
     try {
+      const selectedColumns = columns || headers.map(header => ({ header, key: header.toLowerCase().replace(/[- ]/g, '') }));
+      const csvCell = (value: unknown) => {
+        let text = String(value ?? '');
+        // Prevent spreadsheet applications from interpreting imported text as a formula.
+        if (/^[\s]*[=+\-@]/.test(text) || /^[\t\r\n]/.test(text)) text = "'" + text;
+        return `"${text.replace(/"/g, '""')}"`;
+      };
       const csvContent = [
-        headers.join(','),
-        ...data.map((row) =>
-          headers.map((header) => {
-            // Updated mapping logic to be more robust
-            const key = header.toLowerCase().replace(/[- ]/g, ''); 
-            const value = row[key] ?? '';
-            return `"${String(value).replace(/"/g, '""')}"`;
-          }).join(',')
-        ),
+        selectedColumns.map(column => csvCell(column.header)).join(','),
+        ...data.map(row => selectedColumns.map(column => csvCell(row[column.key])).join(',')),
       ].join('\n');
 
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });

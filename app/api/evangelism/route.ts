@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { adminAuth, adminDb } from "@/lib/firebase/admin";
+import { ministryDateKey } from "@/features/ministryYear/types";
+import { MinistryYearError, resolveRecordYears } from "@/lib/firebase/ministryYears";
 
 
 export async function POST(req: Request) {
@@ -23,9 +25,8 @@ export async function POST(req: Request) {
     }
 
     const date = new Date(evangelismDate);
-    const monthKey = `${date.getFullYear()}-${String(
-      date.getMonth() + 1
-    ).padStart(2, "0")}`;
+    const [ministryYearId] = await resolveRecordYears([evangelismDate]);
+    const monthKey = ministryDateKey(date).slice(0, 7);
 
     const batch = adminDb.batch();
 
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
 
     batch.set(evangelismRef, {
       userId,
+      ministryYearId,
       evangelismDate: date,
       monthKey,
       totalSouls: souls.length,
@@ -52,6 +54,7 @@ export async function POST(req: Request) {
 
       const soulData = {
         userId,
+        ministryYearId,
         evangelismId: evangelismRef.id,
         evangelismDate: date,
         monthKey,
@@ -67,6 +70,7 @@ export async function POST(req: Request) {
       };
 
       batch.set(evangelismSoulRef, {
+        ministryYearId,
         name: soul.name,
         phone: soul.phone || null,
         address: soul.address || null,
@@ -87,6 +91,7 @@ export async function POST(req: Request) {
     });
 
   } catch (err) {
+    if (err instanceof MinistryYearError) return NextResponse.json({ message: err.message }, { status: 400 });
     console.error(err);
     return new Response("Server error", { status: 500 });
   }
